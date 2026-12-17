@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "pro1217001",
-  "version": "0.1.0",
-  "identifier": "com.nicwu.ivvpmuj",
+  "productName": "BeaconChain",
+  "version": "2.0.0",
+  "identifier": "com.wjqvklog.vbyur",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
