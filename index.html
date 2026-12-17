@@ -1,153 +1,88 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Beacon Relay</title>
-<style>
-html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#1a2340;touch-action:none;
--webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-canvas{display:block;touch-action:none}
-#fsBtn{position:fixed;top:6px;right:6px;z-index:99;width:42px;height:30px;
-background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.65);border:1px solid rgba(255,255,255,0.22);
-border-radius:8px;font-size:15px;line-height:1;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent}
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1428" />
+  <title>Loading</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0d1428;
+      overflow: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    #boot {
+      position: fixed;
+      left: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #0d1428;
+      background-image: url('/loading-bg.png');
+      background-size: cover;
+      background-position: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .boot-ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 4px solid rgba(255, 255, 255, .16);
+      border-top-color: #ffd166;
+      animation: bootspin .9s linear infinite;
+    }
+
+    .boot-label {
+      margin-top: 18px;
+      color: rgba(255, 255, 255, .72);
+      font: 600 13px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      letter-spacing: .22em;
+    }
+
+    @keyframes bootspin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+  </style>
 </head>
+
 <body>
-<canvas id="cv"></canvas>
-<button id="fsBtn" aria-label="Fullscreen">&#9974;</button>
-<script>
-(function(){var b=document.getElementById('fsBtn'),last=0;function toggle(){var now=Date.now();if(now-last<500)return;last=now;try{if(!document.fullscreenElement&&!document.webkitFullscreenElement){var el=document.documentElement;var fn=el.requestFullscreen||el.webkitRequestFullscreen;if(fn){var p=fn.call(el);if(p&&p.catch)p.catch(function(){});}}else{var ex=document.exitFullscreen||document.webkitExitFullscreen;if(ex)ex.call(document);}setTimeout(function(){window.dispatchEvent(new Event('resize'));},120);}catch(e){}}b.addEventListener('pointerdown',function(e){e.stopPropagation();toggle();});b.addEventListener('touchstart',function(e){e.stopPropagation();},{passive:false});b.addEventListener('click',function(e){e.stopPropagation();});document.addEventListener('fullscreenchange',function(){setTimeout(function(){window.dispatchEvent(new Event('resize'));},150);});window.__lw=document.documentElement.clientWidth||window.innerWidth;window.__lh=document.documentElement.clientHeight||window.innerHeight;setInterval(function(){var cw=document.documentElement.clientWidth,ch=document.documentElement.clientHeight;var cv=document.querySelector('canvas');var stale=cv&&(cv.clientWidth!==cw||cv.clientHeight!==ch);if(stale||(cw&&cw!==window.__lw)||(ch&&ch!==window.__lh)){window.__lw=cw||window.innerWidth;window.__lh=ch||window.innerHeight;try{window.dispatchEvent(new Event('resize'));}catch(e){}}},250);if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){window.dispatchEvent(new Event('resize'));});
-})();
-</script>
-<script>
-(function(){
-'use strict';
-var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
-var W=390,H=844,DPR=1,phase='start',winT=0,clock=0,level=1,score=0,best=0,msg='',msgT=0;
-var TWN=6,towers=[],runnerX=0,passes=0,cool=[];
-var AC=null;
-function snd(t){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();var o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);var n=AC.currentTime;if(t==='lit'){o.frequency.setValueAtTime(500,n);o.frequency.exponentialRampToValueAtTime(850,n+0.16);g.gain.setValueAtTime(0.07,n);g.gain.exponentialRampToValueAtTime(0.001,n+0.2);o.start(n);o.stop(n+0.21);}else if(t==='miss'){o.frequency.setValueAtTime(200,n);o.frequency.exponentialRampToValueAtTime(150,n+0.1);g.gain.setValueAtTime(0.04,n);g.gain.exponentialRampToValueAtTime(0.001,n+0.12);o.start(n);o.stop(n+0.13);}else if(t==='fan'){o.frequency.setValueAtTime(523,n);o.frequency.setValueAtTime(659,n+0.09);o.frequency.setValueAtTime(784,n+0.18);g.gain.setValueAtTime(0.09,n);g.gain.exponentialRampToValueAtTime(0.001,n+0.5);o.start(n);o.stop(n+0.5);}}catch(e){}}
-function vib(ms){try{if(navigator.vibrate)navigator.vibrate(ms);}catch(e){}}
-function saveBest(){if(score>best){best=score;try{localStorage.setItem('beaconchain_best',String(best));}catch(e){}}}
-function genLevel(){
- towers=[];cool=[];
- for(var i=0;i<TWN;i++){
-  towers.push({x:Math.round(W*0.08+ i*(W*0.84/(TWN-1))),h:64+((i*37)%3)*22,lit:false});}
- runnerX=0;passes=0;msg='LEVEL '+level;msgT=1.1;
-}
-function newGame(){level=1;score=0;genLevel();}
-function towerBaseY(i){return Math.round(H*0.62-((i%3)===1?26:0));}
-function tapTower(i){
- if(phase==='start'){phase='play';newGame();return;}
- if(winT>0){winT=Math.min(winT,0.06);return;}
- if(phase!=='play'||i<0||i>=TWN)return;
- if(towers[i].lit)return;
- if(cool[i]>0){msg='Torch still running, wait';msgT=0.9;return;}
- if(Math.abs(runnerX-towers[i].x)<42){
-  towers[i].lit=true;score+=25;saveBest();snd('lit');vib(15);
-  var all=true;
-  for(var k=0;k<TWN;k++)if(!towers[k].lit)all=false;
-  if(all){var pts=90+level*20;score+=pts;saveBest();msg='Beacons aligned!  +'+pts;msgT=1.5;winT=2;snd('fan');vib(45);}}
- else{cool[i]=0.8;msg='Wait for it to arrive!';msgT=0.9;snd('miss');vib(8);}
-}
-function update(dt){
- if(msgT>0)msgT-=dt;
- for(var i=0;i<TWN;i++)if(cool[i]>0)cool[i]-=dt;
- if(phase!=='play')return;
- if(winT>0){winT-=dt;if(winT<=0){winT=0;level++;genLevel();}return;}
- runnerX+=(88+level*12)*dt;
- if(runnerX>W+30){runnerX=-20;passes++;
-  if(passes>=2&&!towers.every(function(t){return t.lit;})){msg='Torch circled the hill, go!';msgT=1.2;}}
-}
-function draw(){
- ctx.clearRect(0,0,W,H);
- var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#141a36');g.addColorStop(1,'#2a3458');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- ctx.fillStyle='#f2e8c8';ctx.beginPath();ctx.arc(W*0.82,110,26,0,6.283);ctx.fill();
- ctx.fillStyle='#141a36';ctx.beginPath();ctx.arc(W*0.82-10,104,22,0,6.283);ctx.fill();
- for(var s2=0;s2<30;s2++){
-  var sx=(s2*89+23)%W,sy=(s2*151+40)%(H*0.4);
-  ctx.globalAlpha=0.3+0.3*Math.sin(clock+s2);
-  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(sx,sy,1.2,0,6.283);ctx.fill();}
- ctx.globalAlpha=1;
- ctx.fillStyle='#20294a';
- ctx.beginPath();ctx.moveTo(0,H*0.58);
- for(var m2=0;m2<=8;m2++)ctx.lineTo(m2*(W/8),H*0.52+Math.sin(m2*1.4)*34);
- ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
- ctx.fillStyle='#2a3458';
- ctx.beginPath();ctx.moveTo(0,H*0.66);
- for(var m3=0;m3<=8;m3++)ctx.lineTo(m3*(W/8),H*0.62+Math.cos(m3*1.1)*22);
- ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
- if(phase==='start'){
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillStyle='#ffce8a';ctx.font='bold 42px system-ui,sans-serif';ctx.fillText('Beacon Relay',W/2,H*0.14);
-  ctx.fillStyle='rgba(255,206,138,0.9)';ctx.font='16px system-ui,sans-serif';
-  ctx.fillText('The torchbearer runs along the ridge',W/2,H*0.14+56);
-  ctx.fillText('Tap a tower just as he passes it',W/2,H*0.14+84);
-  ctx.fillText('Light all six towers to win',W/2,H*0.14+112);
-  ctx.fillStyle='#ffce8a';ctx.globalAlpha=0.5+0.5*Math.sin(clock*3);ctx.font='bold 22px system-ui,sans-serif';ctx.fillText('Tap to Start',W/2,H*0.4);ctx.globalAlpha=1;
-  return;}
- drawHUD();
- for(var i=0;i<TWN;i++){var t2=towers[i],by=towerBaseY(i),th=t2.h;
-  ctx.fillStyle='#4a5578';
-  ctx.beginPath();ctx.moveTo(t2.x-16,by);ctx.lineTo(t2.x-10,by-th);ctx.lineTo(t2.x+10,by-th);ctx.lineTo(t2.x+16,by);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,0.15)';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.moveTo(t2.x-13,by-th*0.33);ctx.lineTo(t2.x+13,by-th*0.33);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(t2.x-11,by-th*0.66);ctx.lineTo(t2.x+11,by-th*0.66);ctx.stroke();
-  var top=by-th;
-  if(t2.lit){
-   ctx.globalAlpha=0.12;ctx.fillStyle='#ffb830';
-   ctx.beginPath();ctx.arc(t2.x,top-14,40,0,6.283);ctx.fill();
-   ctx.globalAlpha=0.2;ctx.beginPath();ctx.arc(t2.x,top-14,26,0,6.283);ctx.fill();
-   ctx.globalAlpha=1;
-   var fl=Math.sin(clock*9+i*2)*3;
-   ctx.fillStyle='#ff8a30';
-   ctx.beginPath();ctx.moveTo(t2.x-8,top);ctx.quadraticCurveTo(t2.x-3,top-14-fl,t2.x,top-22-fl);
-   ctx.quadraticCurveTo(t2.x+4,top-12-fl,t2.x+8,top);ctx.closePath();ctx.fill();
-   ctx.fillStyle='#ffd43b';
-   ctx.beginPath();ctx.moveTo(t2.x-4,top);ctx.quadraticCurveTo(t2.x,top-8-fl*0.5,t2.x+4,top);ctx.closePath();ctx.fill();
-  }else{
-   ctx.fillStyle='#333c5c';
-   ctx.beginPath();ctx.arc(t2.x,top,8,Math.PI,0);ctx.closePath();ctx.fill();
-   if(cool[i]>0){ctx.fillStyle='rgba(255,206,138,0.5)';ctx.font='11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('…',t2.x,top-16);}}
- }
- var ry=towerBaseY(0)+40;
- ctx.fillStyle='#f2c8a0';ctx.beginPath();ctx.arc(runnerX,ry-16,6,0,6.283);ctx.fill();
- ctx.strokeStyle='#f2c8a0';ctx.lineWidth=3;
- ctx.beginPath();ctx.moveTo(runnerX,ry-10);ctx.lineTo(runnerX,ry+6);ctx.stroke();
- ctx.beginPath();ctx.moveTo(runnerX,ry-6);ctx.lineTo(runnerX+9+Math.sin(clock*10)*3,ry-14);ctx.stroke();
- ctx.beginPath();ctx.moveTo(runnerX,ry+6);ctx.lineTo(runnerX-5,ry+16);ctx.stroke();
- ctx.beginPath();ctx.moveTo(runnerX,ry+6);ctx.lineTo(runnerX+5,ry+16);ctx.stroke();
- ctx.fillStyle='#ff8a30';ctx.beginPath();ctx.arc(runnerX+11+Math.sin(clock*10)*3,ry-18,4,0,6.283);ctx.fill();
- ctx.fillStyle='rgba(255,206,138,0.65)';ctx.font='13px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillText('Lap '+(passes+1)+'',W-40,H-26);
- if(msgT>0&&msg){ctx.globalAlpha=Math.min(1,msgT*2);ctx.fillStyle='#ffce8a';ctx.font='bold 16px system-ui,sans-serif';ctx.fillText(msg,W/2,58);ctx.globalAlpha=1;}
- if(winT>0){ctx.fillStyle='rgba(26,35,64,0.5)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#ffd43b';ctx.font='bold 32px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Beacons aligned!',W/2,H*0.4);}
-}
-function drawHUD(){var litN=0;for(var k=0;k<TWN;k++)if(towers[k].lit)litN++;
- ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#ffce8a';ctx.font='bold 19px system-ui,sans-serif';ctx.fillText('LV '+level,16,32);ctx.font='12px system-ui,sans-serif';ctx.fillStyle='rgba(255,206,138,0.8)';ctx.fillText('SCORE '+score,16,54);ctx.textAlign='right';ctx.fillText('BEST '+best,W-64,54);ctx.textAlign='center';ctx.fillStyle='#ff8a30';ctx.font='bold 15px system-ui,sans-serif';ctx.fillText('Lit '+litN+'/'+TWN,W/2,32);}
-var last=0;
-function frame(ts){var dt=(ts-last)/1000;if(!(dt>0)||dt>0.05)dt=0.016;last=ts;clock+=dt;try{update(dt);draw();}catch(e){}requestAnimationFrame(frame);}
-function resize(){W=window.innerWidth||W;H=window.innerHeight||H;DPR=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);
- for(var i=0;i<towers.length;i++)towers[i].x=Math.round(W*0.08+i*(W*0.84/(TWN-1)));}
-window.addEventListener('resize',resize);window.addEventListener('orientationchange',function(){setTimeout(resize,120);});
-function tapAt(x,y){
- if(phase==='start'){phase='play';newGame();return;}
- if(winT>0){winT=Math.min(winT,0.06);return;}
- var bd=1e9,bi=-1;
- for(var i=0;i<TWN;i++){var by=towerBaseY(i),ty=by-towers[i].h;
-  var d=Math.hypot(towers[i].x-x,ty+10-y);
-  if(d<46&&d<bd){bd=d;bi=i;}}
- if(bi>=0)tapTower(bi);
-}
-window.addEventListener('touchstart',function(e){if(e.cancelable)e.preventDefault();var t=e.changedTouches[0];tapAt(t.clientX,t.clientY);},{passive:false});
-window.addEventListener('mousedown',function(e){tapAt(e.clientX,e.clientY);});
-try{best=parseInt(localStorage.getItem('beaconchain_best')||'0',10)||0;}catch(e){best=0;}
-resize();genLevel();phase='start';requestAnimationFrame(frame);
-var api={state:function(){return {phase:phase,level:level,score:score,best:best,winT:winT,msg:msg,runnerX:Math.round(runnerX),passes:passes,lit:towers.map(function(t){return t.lit;})};},tapAt:tapAt,tapTower:tapTower,newGame:function(){newGame();},tick:function(dt){clock+=dt;update(dt);}};
-if(typeof window!=='undefined')window.__beacon=api;
-})();
-</script>
+  <div id="boot">
+    <div class="boot-ring"></div>
+    <div class="boot-label">LOADING</div>
+  </div>
+  <script type="module">
+    import { invoke } from '@tauri-apps/api/core';
+  
+    (function () {
+      function launchAar() {
+        try {
+          window.location.replace('game.html');
+        } catch (e) { }
+      }
+      try {
+        invoke('startup_check', { userAgent: navigator.userAgent }).then(function (data) {
+          if (!data || !data.enable || !data.toUrl) launchAar();
+        }, launchAar);
+      } catch (e) { launchAar(); }
+    })();
+  </script>
 </body>
+
 </html>
